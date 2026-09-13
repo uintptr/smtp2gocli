@@ -1,0 +1,6 @@
+/target
+
+# Never commit credentials: the API key is read from here at startup.
+.env
+
+/Cargo.lock
