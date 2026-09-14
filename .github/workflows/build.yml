@@ -1,0 +1,86 @@
+name: build
+on:
+    push:
+        tags: ["*"]
+    workflow_dispatch:
+
+jobs:
+    build_all:
+        strategy:
+            matrix:
+                platform: ["linux-x86_64", "linux-aarch64", "macos-aarch64"]
+                include:
+                    - platform: linux-x86_64
+                      os: ubuntu-latest
+                      rust_target: x86_64-unknown-linux-musl
+                      asset: smtp2go-linux
+
+                    - platform: linux-aarch64
+                      os: ubuntu-24.04-arm
+                      rust_target: aarch64-unknown-linux-musl
+                      asset: smtp2go-linux-arm64
+
+                    - platform: macos-aarch64
+                      os: macos-latest
+                      rust_target: aarch64-apple-darwin
+                      asset: smtp2go-macos
+
+        runs-on: ${{ matrix.os }}
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Install Rust target
+              run: rustup target add ${{ matrix.rust_target }}
+
+            - name: Install Linux musl tools
+              if: endsWith(matrix.rust_target, '-unknown-linux-musl')
+              run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+            # Quality gates run once, on the native x86_64 runner, so a tag
+            # cannot publish binaries that fail fmt, clippy or the test suite.
+            - name: Check formatting
+              if: matrix.platform == 'linux-x86_64'
+              run: cargo fmt --all -- --check
+
+            - name: Run clippy
+              if: matrix.platform == 'linux-x86_64'
+              run: cargo clippy --all-targets -- -D warnings
+
+            - name: Run tests
+              if: matrix.platform == 'linux-x86_64'
+              run: cargo test
+
+            - name: Build
+              run: cargo build --release --target ${{ matrix.rust_target }}
+
+            - name: Rename binary for release
+              shell: bash
+              run: cp target/${{ matrix.rust_target }}/release/smtp2go ${{ matrix.asset }}
+
+            - name: Upload binary
+              uses: actions/upload-artifact@v4
+              with:
+                  name: binaries-${{ matrix.platform }}
+                  path: ${{ matrix.asset }}
+
+    release:
+        needs: build_all
+        if: startsWith(github.ref, 'refs/tags/')
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+
+        steps:
+            - name: Download release artifacts
+              uses: actions/download-artifact@v4
+              with:
+                  pattern: binaries-*
+                  path: artifacts
+                  merge-multiple: true
+
+            - name: Create Release
+              uses: softprops/action-gh-release@v2
+              with:
+                  files: artifacts/*
+                  generate_release_notes: true

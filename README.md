@@ -8,7 +8,24 @@ and the allow lists.
 
 ## Install
 
-```bash
+### Quick install (Linux/macOS)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/uintptr/smtp2gocli/main/scripts/install.sh | bash
+```
+
+Installs the latest release binary to `~/.local/bin`. Linux x86_64, Linux
+arm64, and macOS arm64 only.
+
+### From source
+
+```sh
+cargo install --git https://github.com/uintptr/smtp2gocli
+```
+
+Or build locally:
+
+```sh
 cargo build --release
 # binary at ./target/release/smtp2go
 ```
