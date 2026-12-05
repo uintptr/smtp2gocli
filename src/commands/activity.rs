@@ -87,10 +87,14 @@ pub struct SearchArgs {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub custom_headers: Vec<String>,
 
-    /// Restrict the search to activity recorded in one region.
-    #[arg(long, value_name = "REGION")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub region: Option<String>,
+    // Not the global `--region`, which picks the API endpoint. The field needs
+    // its own clap id: if both were `region`, clap would panic when reading
+    // one of them as the wrong type.
+    /// Search activity recorded in this region instead of the master
+    /// account's home region. Useful when subaccounts live in other regions.
+    #[arg(long = "search-region", value_name = "REGION", value_parser = ["us", "eu", "au"])]
+    #[serde(rename = "region", skip_serializing_if = "Option::is_none")]
+    pub search_region: Option<String>,
 }
 
 /// Account activity events: opens, clicks, bounces and unsubscribes.

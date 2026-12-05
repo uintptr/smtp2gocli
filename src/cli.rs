@@ -350,6 +350,35 @@ mod tests {
     }
 
     #[test]
+    fn activity_search_region_is_separate_from_the_global_region() {
+        // Arrange / Act: these used to share the clap id `region` with
+        // different types, which panicked on every `activity search` (#1).
+        let cli = Cli::try_parse_from(["smtp2go", "--region", "eu", "activity", "search", "--search-region", "au"])
+            .expect("both region flags must parse");
+
+        // Assert
+        assert_eq!(cli.region, Region::Eu);
+        let Command::Activity(ActivityCommand::Search(args)) = cli.command else {
+            panic!("expected an activity search");
+        };
+        let body = serde_json::to_value(&args).expect("search args must serialize");
+        assert_eq!(body.get("region").and_then(Value::as_str), Some("au"));
+    }
+
+    #[test]
+    fn activity_search_parses_without_a_search_region() {
+        // Arrange / Act
+        let cli = Cli::try_parse_from(["smtp2go", "activity", "search"]).expect("a bare search must parse");
+
+        // Assert: the optional field stays out of the request body.
+        let Command::Activity(ActivityCommand::Search(args)) = cli.command else {
+            panic!("expected an activity search");
+        };
+        let body = serde_json::to_value(&args).expect("search args must serialize");
+        assert!(body.get("region").is_none());
+    }
+
+    #[test]
     fn building_a_client_without_a_key_fails() {
         // Arrange
         let cli = Cli::try_parse_from(["smtp2go", "stats", "cycle"]).expect("the command itself is valid");
